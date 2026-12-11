@@ -42,10 +42,7 @@ export default function AdminBookings() {
 
     setBookings(res.bookings);
 
-    } catch (err) {
-
-      console.log(err);
-
+    } catch {
       toast.error("Failed to load bookings");
 
     }
@@ -69,10 +66,7 @@ export default function AdminBookings() {
 
       loadBookings();
 
-    } catch (err) {
-
-      console.log(err);
-
+    } catch {
       toast.error("Update Failed");
 
     }
@@ -103,8 +97,7 @@ export default function AdminBookings() {
 
       loadBookings();
 
-    } catch (err) {
-      console.log(err);
+    } catch {
       toast.error("Failed");
     }
   };
@@ -132,10 +125,7 @@ export default function AdminBookings() {
 
       toast.success("Excel Download Started");
 
-    } catch (err) {
-
-      console.log(err);
-
+    } catch {
       toast.error("Export Failed");
 
     }

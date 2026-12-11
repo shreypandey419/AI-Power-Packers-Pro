@@ -23,8 +23,8 @@ export default function DashboardOverview() {
       setRecentLeads(res.data.recentLeads);
       setTodayFollowUps(res.data.todayFollowUps);
       setRecentBookings(res.data.recentBookings);
-    } catch (err) {
-      console.log(err);
+    } catch {
+      return; // keep current (empty) lists on load failure
     }
   };
 

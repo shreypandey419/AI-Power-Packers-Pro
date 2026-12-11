@@ -31,10 +31,8 @@ export default function RevenueChart() {
 
       setChart(res.data.chart);
 
-    } catch (err) {
-
-      console.log(err);
-
+    } catch {
+      return; // keep current (empty) chart on load failure
     }
   };
 

@@ -10,8 +10,8 @@ export default function Testimonials() {
     try {
       const res = await getReviews();
       setReviews(res.reviews.slice(0, 6));
-    } catch (err) {
-      console.log(err);
+    } catch {
+      return; // keep current (empty) reviews on load failure
     }
   };
 

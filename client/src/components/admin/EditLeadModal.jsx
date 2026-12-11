@@ -44,9 +44,7 @@ export default function EditLeadModal({
       onUpdated();
 
       onClose();
-    } catch (err) {
-      console.log(err);
-
+    } catch {
       toast.error("Update Failed");
     }
   };

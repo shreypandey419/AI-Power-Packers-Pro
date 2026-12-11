@@ -15,8 +15,8 @@ export default function QuotationHistory({ leadId }) {
     try {
       const data = await getLeadQuotations(leadId);
       setQuotations(data.quotations);
-    } catch (err) {
-      console.log(err);
+    } catch {
+      toast.error("Failed to load quotations");
     }
   }, [leadId]);
 
@@ -45,8 +45,7 @@ export default function QuotationHistory({ leadId }) {
       toast.success("Quotation Deleted");
 
       loadQuotations();
-    } catch (err) {
-      console.log(err);
+    } catch {
       toast.error("Failed to delete quotation");
     }
   };
@@ -58,8 +57,7 @@ export default function QuotationHistory({ leadId }) {
     const { lead, ...quotation } = data.quotation;
 
     generateQuotationPDF(lead, quotation);
-  } catch (err) {
-    console.log(err);
+  } catch {
     toast.error("Failed to download quotation");
   }
 };

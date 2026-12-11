@@ -1,19 +1,25 @@
 import { useEffect, useState, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { getMyBookings } from "../services/bookingService";
 import toast from "react-hot-toast";
 
 export default function MyBookings() {
   const navigate = useNavigate();
   const [bookings, setBookings] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   const loadBookings = useCallback(async () => {
+  setLoading(true);
+  setLoadError(false);
   try {
     const res = await getMyBookings();
     setBookings(res.bookings);
-  } catch (err) {
-    console.log(err);
+  } catch {
+    setLoadError(true);
     toast.error("Failed to load bookings");
+  } finally {
+    setLoading(false);
   }
 }, []);
 
@@ -33,7 +39,22 @@ export default function MyBookings() {
           My Bookings
         </h1>
 
-        {bookings.length === 0 ? (
+        {loading ? (
+          <div className="bg-white rounded-xl shadow p-8 text-center" role="status">
+            Loading bookings…
+          </div>
+        ) : loadError ? (
+          <div className="bg-white rounded-xl shadow p-8 text-center" role="alert">
+            <p className="mb-4">We couldn’t load your bookings.</p>
+            <button
+              type="button"
+              onClick={loadBookings}
+              className="bg-blue-600 text-white px-5 py-3 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+            >
+              Try again
+            </button>
+          </div>
+        ) : bookings.length === 0 ? (
 
           <div className="bg-white rounded-xl shadow p-8 text-center">
             No Bookings Found
@@ -72,7 +93,14 @@ export default function MyBookings() {
                   >
 
                     <td className="p-4">
-                      {booking.movingFrom}
+                      <Link
+                        to={`/booking/${booking._id}`}
+                        aria-label={`View booking from ${booking.movingFrom} to ${booking.movingTo}`}
+                        onClick={(event) => event.stopPropagation()}
+                        className="text-blue-700 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                      >
+                        {booking.movingFrom}
+                      </Link>
                     </td>
 
                     <td className="p-4">

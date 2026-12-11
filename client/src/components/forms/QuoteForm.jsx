@@ -110,8 +110,6 @@ export default function QuoteForm() {
         });
       }
     } catch (err) {
-      console.log(err);
-
       toast.error(
         err.response?.data?.message ||
           "Unable to submit your request"

@@ -3,9 +3,6 @@ import cloudinary from "../config/cloudinary.js";
 import streamifier from "streamifier";
 
 export const uploadImage = async (req, res) => {
-  console.log("UPLOAD ROUTE HIT");
-  console.log(req.file);
-  console.log(req.user);
 
   try {
 
@@ -67,18 +64,12 @@ export const uploadImage = async (req, res) => {
 
   }
 
-  catch (err) {
-  console.log("============== UPLOAD ERROR ==============");
-  console.log(err);
-  console.log(err.message);
-
-  if (err.response) {
-    console.log(err.response);
-  }
+  catch {
+  console.error("Image upload failed.");
 
   res.status(500).json({
     success: false,
-    message: err.message,
+    message: "Image upload failed.",
   });
 }
 

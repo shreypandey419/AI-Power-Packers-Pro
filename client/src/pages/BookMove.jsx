@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { createBooking } from "../services/bookingService";
+import { getProfile } from "../services/profileService";
 import toast from "react-hot-toast";
 import useAI from "../hooks/useAI";
 import useFeatureFlags from "../hooks/useFeatureFlags";
@@ -21,6 +22,8 @@ export default function BookMove() {
   const [sessionVariant, setSessionVariant] = useState(null);
   const hasInteractedRef = useRef(false);
   const bookingInFlightRef = useRef(false);
+
+  const DRAFT_KEY = "bookmove_draft";
 
   const navigate = useNavigate();
   const { bookingData, confirmBooking, setConfirmBooking, } = useAI();
@@ -95,6 +98,35 @@ const calculatePrice = useCallback((currentForm) => {
 
   setEstimatedPrice(price);
 }, []);
+
+  // Restore a preserved draft after returning from Profile completion.
+  useEffect(() => {
+    let draft = null;
+    try {
+      const raw = sessionStorage.getItem(DRAFT_KEY);
+      if (raw) draft = JSON.parse(raw);
+    } catch {
+      draft = null;
+    }
+    if (!draft) return;
+
+    const restoredForm = {
+      movingFrom: draft.movingFrom || "",
+      movingTo: draft.movingTo || "",
+      houseType: draft.houseType || "1 BHK",
+      shiftingDate: draft.shiftingDate || "",
+      packing: Boolean(draft.packing),
+      insurance: Boolean(draft.insurance),
+    };
+    setForm(restoredForm);
+    calculatePrice(restoredForm);
+    try {
+      sessionStorage.removeItem(DRAFT_KEY);
+    } catch {
+      // Draft cleanup is best-effort; a stale draft is harmless.
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
 const validateWizardStep = (step) => {
   if (step === 1) {
@@ -181,6 +213,29 @@ useEffect(() => {
       setBookingLoading(true);
 
     try {
+      // Profile-completion gate: the backend requires a persisted phone
+      // on the account. Check the server profile (never a client-supplied
+      // value) before submitting; Google users may not have one yet.
+      let profilePhone = null;
+      try {
+        const profileRes = await getProfile();
+        profilePhone = profileRes?.user?.phone;
+      } catch {
+        profilePhone = null;
+      }
+      if (typeof profilePhone !== "string" || !profilePhone.trim()) {
+        try {
+          sessionStorage.setItem(DRAFT_KEY, JSON.stringify(form));
+        } catch {
+          // Draft preservation is best-effort.
+        }
+        toast.error("Please complete your phone number in your profile before booking.");
+        bookingInFlightRef.current = false;
+        setBookingLoading(false);
+        navigate("/profile");
+        return;
+      }
+
      const res = await createBooking({
         ...form,
         estimatedPrice,
@@ -205,10 +260,7 @@ useEffect(() => {
 
       setEstimatedPrice(0);
 
-      } catch (err) {
-
-        console.log(err);
-
+      } catch {
         toast.error("Booking Failed");
       }
       finally {

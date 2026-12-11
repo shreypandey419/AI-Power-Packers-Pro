@@ -8,12 +8,14 @@ import useABTest from "../hooks/useABTest";
 import useAI from "../hooks/useAI";
 import useFeatureFlags from "../hooks/useFeatureFlags";
 import { createBooking } from "../services/bookingService";
+import { getProfile } from "../services/profileService";
 import toast from "react-hot-toast";
 
 vi.mock("../hooks/useABTest", () => ({ default: vi.fn() }));
 vi.mock("../hooks/useAI", () => ({ default: vi.fn() }));
 vi.mock("../hooks/useFeatureFlags", () => ({ default: vi.fn() }));
 vi.mock("../services/bookingService", () => ({ createBooking: vi.fn() }));
+vi.mock("../services/profileService", () => ({ getProfile: vi.fn() }));
 vi.mock("react-hot-toast", () => ({
   default: { error: vi.fn(), success: vi.fn() },
 }));
@@ -43,6 +45,7 @@ function renderBooking({ protectedRoute = false } = {}) {
         <LocationCapture locations={locations} />
         <Routes>
           <Route path="/book-move" element={bookingPage} />
+          <Route path="/profile" element={<div>Profile page</div>} />
           <Route path="/booking-success" element={<div>Booking success page</div>} />
           <Route path="/signin" element={<div>Sign in page</div>} />
         </Routes>
@@ -77,6 +80,8 @@ describe("BookMove A/B integration", () => {
     });
     useFeatureFlags.mockReturnValue({ isEnabled });
     createBooking.mockResolvedValue({ booking: { _id: "booking-1" } });
+    // Default: persisted profile WITH phone (existing local-user behavior).
+    getProfile.mockResolvedValue({ user: { phone: "+91-0000000000" } });
   });
 
   afterEach(() => cleanup());
@@ -182,6 +187,53 @@ describe("BookMove A/B integration", () => {
     expect(createBooking).not.toHaveBeenCalled();
   });
 
+  it("redirects to Profile without calling the booking API when phone is missing", async () => {
+    getProfile.mockResolvedValue({ user: { phone: "" } });
+    const { locations } = renderBooking();
+    fillRequiredFields();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm Booking" }));
+
+    await waitFor(() => expect(screen.getByText("Profile page")).toBeTruthy());
+    expect(toast.error).toHaveBeenCalledWith(
+      "Please complete your phone number in your profile before booking.",
+    );
+    expect(createBooking).not.toHaveBeenCalled();
+    expect(locations.filter((path) => path === "/profile")).toHaveLength(1);
+    const draft = JSON.parse(sessionStorage.getItem("bookmove_draft"));
+    expect(draft.movingFrom).toBe("Pune");
+    expect(draft.movingTo).toBe("Mumbai");
+  });
+
+  it("restores the preserved draft when returning from Profile", async () => {
+    sessionStorage.setItem(
+      "bookmove_draft",
+      JSON.stringify({
+        movingFrom: "Pune",
+        movingTo: "Mumbai",
+        houseType: "2 BHK",
+        shiftingDate: "2030-05-20",
+        packing: true,
+        insurance: false,
+      }),
+    );
+    renderBooking();
+
+    await waitFor(() => expect(input("movingFrom").value).toBe("Pune"));
+    expect(input("movingTo").value).toBe("Mumbai");
+    expect(input("houseType").value).toBe("2 BHK");
+    expect(sessionStorage.getItem("bookmove_draft")).toBeNull();
+  });
+
+  it("books successfully for a Google user whose saved profile now has a phone", async () => {
+    getProfile.mockResolvedValue({ user: { phone: "+91-1111111111" } });
+    renderBooking();
+    fillRequiredFields();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm Booking" }));
+
+    await waitFor(() => expect(screen.getByText("Booking success page")).toBeTruthy());
+    expect(createBooking).toHaveBeenCalledOnce();
+  });
+
   it("uses the existing booking payload and navigates exactly once on success", async () => {
     const { locations } = renderBooking();
     fillRequiredFields();
@@ -281,7 +333,8 @@ describe("BookMove A/B integration", () => {
       confirm.click();
       confirm.click();
     });
-    expect(createBooking).toHaveBeenCalledOnce();
+    // The profile gate is async: wait for it to resolve, then exactly one call.
+    await waitFor(() => expect(createBooking).toHaveBeenCalledOnce());
 
     await act(async () => {
       resolveBooking({ booking: { _id: "booking-1" } });

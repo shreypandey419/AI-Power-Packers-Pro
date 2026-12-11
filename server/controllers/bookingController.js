@@ -89,10 +89,6 @@ export const getMyBookings = async (req, res) => {
     });
 
   } catch (err) {
-
-  console.log("GET BOOKINGS ERROR");
-  console.log(err);
-
   res.status(500).json({
     success: false,
     message: err.message,
@@ -170,11 +166,7 @@ export const getAllBookings = async (req, res) => {
 export const updateBookingStatus = async (req, res) => {
   try {
 
-    console.log("REQ BODY:", req.body);
-    
     const booking = await Booking.findById(req.params.id);
-
-    console.log("Booking:", booking);
 
     if (!booking) {
       return res.status(404).json({
@@ -206,9 +198,6 @@ export const updateBookingStatus = async (req, res) => {
     });
 
   } catch (err) {
-
-    console.log(err);
-
     res.status(500).json({
       success: false,
       message: err.message,
@@ -244,10 +233,6 @@ export const getBookingById = async (req, res) => {
     });
 
   } catch (err) {
-
-    console.log("GET BOOKING ERROR");
-    console.log(err);
-
     res.status(500).json({
       success: false,
       message: err.message,
@@ -351,8 +336,6 @@ export const cancelBooking = async (req, res) => {
     });
 
   } catch (err) {
-    console.log(err);
-
     res.status(500).json({
       success: false,
       message: err.message,

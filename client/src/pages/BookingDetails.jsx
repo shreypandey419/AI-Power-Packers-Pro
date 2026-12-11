@@ -28,8 +28,7 @@ export default function BookingDetails() {
   try {
     const res = await getBooking(id);
     setBooking(res.booking);
-  } catch (err) {
-    console.log(err);
+  } catch {
     toast.error("Failed to load booking");
   }
 }, [id]);
@@ -56,9 +55,6 @@ if (!result.isConfirmed) return;
     toast.success(res.message);
 
   } catch (err) {
-
-    console.log(err);
-
     toast.error(
       err.response?.data?.message ||
       "Failed to cancel booking"
@@ -87,8 +83,7 @@ if (!result.isConfirmed) return;
 
           toast.success("Payment Successful");
 
-        } catch (err) {
-          console.log(err);
+        } catch {
           toast.error("Payment Verification Failed");
         }
         },
@@ -107,10 +102,7 @@ if (!result.isConfirmed) return;
 
       razor.open();
 
-    } catch (err) {
-
-      console.log(err);
-
+    } catch {
       toast.error("Unable to start payment");
 
     }
@@ -132,9 +124,6 @@ if (!result.isConfirmed) return;
     await loadMyReview();
 
     } catch (err) {
-
-      console.log(err);
-
       toast.error(
         err.response?.data?.message ||
         "Failed to submit review"
@@ -150,10 +139,8 @@ if (!result.isConfirmed) return;
 
       setMyReview(res.review);
 
-    } catch (err) {
-
-      console.log(err);
-
+    } catch {
+      return; // no review loaded yet; keep current review state
     }
   }, [id]);
 

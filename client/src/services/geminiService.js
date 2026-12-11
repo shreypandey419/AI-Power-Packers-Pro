@@ -1,131 +1,38 @@
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { API_URL } from "../config/api";
 
-console.log("Gemini Key:", import.meta.env.VITE_GEMINI_API_KEY);
-
-const genAI = new GoogleGenerativeAI(
-  import.meta.env.VITE_GEMINI_API_KEY
-);
-
-const model = genAI.getGenerativeModel({
-  model: "gemini-2.5-flash",
-});
+const REQUEST_ERROR = "Sorry, I'm unable to answer right now.";
 
 export async function askGemini(message) {
+  let customerToken;
   try {
-    const prompt = `
-  You are PackersPro AI Assistant.
-
-  You help customers with:
-
-  - House Shifting
-  - Office Relocation
-  - Bike Transport
-  - Car Transport
-  - Packing
-  - Insurance
-  - Storage
-
-  Rules:
-
-  1. If the user wants to book a move or asks for relocation, return ONLY a valid JSON object.
-
-  2. Do NOT wrap the JSON inside markdown.
-  Do NOT use \`\`\`json.
-  Do NOT explain anything.
-
-  3. Extract as much information as possible.
-
-  JSON format:
-
-  {
-    "intent":"booking",
-    "movingFrom":"",
-    "movingTo":"",
-    "houseType":"1 BHK",
-    "packing":false,
-    "insurance":false,
-    "shiftingDate":""
+    customerToken = localStorage.getItem("customerToken");
+  } catch {
+    return "Please sign in to use the AI assistant.";
   }
 
-  4. House type can only be:
-  - 1 BHK
-  - 2 BHK
-  - 3 BHK
-  - 4 BHK
-  - Villa
+  if (!customerToken) return "Please sign in to use the AI assistant.";
 
-  5. packing = true if user mentions:
-  packing
-  packaging
-  packing service
+  try {
+    const response = await fetch(`${API_URL}/api/ai/chat`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${customerToken}`,
+      },
+      body: JSON.stringify({ message }),
+    });
 
-  6. insurance = true if user asks for insurance.
+    if (response.status === 401) {
+      return "Please sign in to use the AI assistant.";
+    }
+    if (!response.ok) return REQUEST_ERROR;
 
-  7. If date is missing, return:
-
-  "shiftingDate":""
-
-  IMPORTANT:
-
-  If the user provides a date, ALWAYS return it in YYYY-MM-DD format.
-
-  Correct:
-  2026-08-02
-
-  Wrong:
-  2 August 2026
-  02 August 2026
-  August 2
-  2 Aug
-
-  8. Understand natural language.
-
-  Examples:
-
-  User:
-  Book a 2 BHK move from Delhi to Noida with packing.
-
-  Output:
-  {
-    "intent":"booking",
-    "movingFrom":"Delhi",
-    "movingTo":"Noida",
-    "houseType":"2 BHK",
-    "packing":true,
-    "insurance":false,
-    "shiftingDate":""
-  }
-
-  User:
-  Need to shift my villa from Mumbai to Pune with insurance.
-
-  Output:
-  {
-    "intent":"booking",
-    "movingFrom":"Mumbai",
-    "movingTo":"Pune",
-    "houseType":"Villa",
-    "packing":false,
-    "insurance":true,
-    "shiftingDate":""
-  }
-
-  If the user is NOT booking, answer normally as a friendly PackersPro customer support assistant.
-
-  User message:
-
-  ${message}
-  `;
-
-    const result = await model.generateContent(prompt);
-
-    return result.response.text();
-
-  } catch (err) {
-
-    console.log(err);
-
-    return "Sorry, I'm unable to answer right now.";
-
+    const data = await response.json();
+    if (data?.success !== true || typeof data.reply !== "string" || !data.reply.trim()) {
+      return REQUEST_ERROR;
+    }
+    return data.reply;
+  } catch {
+    return REQUEST_ERROR;
   }
 }

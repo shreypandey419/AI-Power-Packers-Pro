@@ -1,5 +1,8 @@
 import Quotation from "../models/Quotation.js";
-import { sendQuotationEmail } from "../utils/sendQuotationEmail.js";
+import {
+  EmailDeliveryDisabledError,
+  sendQuotationEmail,
+} from "../utils/sendQuotationEmail.js";
 
 export const createQuotation = async (req, res) => {
   try {
@@ -30,7 +33,6 @@ export const getLeadQuotations = async (req, res) => {
       quotations,
     });
   } catch (err) {
-    console.log(err);
     res.status(500).json({
       success: false,
       message: err.message,
@@ -71,8 +73,6 @@ export const getQuotation = async (req, res) => {
   }
 };
 export const emailQuotation = async (req, res) => {
-  console.log("EMAIL ROUTE HIT");
-  console.log(req.body);
   try {
     const { email } = req.body;
 
@@ -90,16 +90,22 @@ Shrey Movers & Packers`,
       attachmentPath: "./quotation.pdf",
     });
 
-    res.json({
+    return res.json({
       success: true,
       message: "Email sent successfully",
     });
 
   } catch (err) {
+    if (err instanceof EmailDeliveryDisabledError) {
+      return res.status(503).json({
+        success: false,
+        message: err.message,
+      });
+    }
 
-    res.status(500).json({
+    return res.status(502).json({
       success: false,
-      message: err.message,
+      message: "Unable to deliver quotation email.",
     });
 
   }

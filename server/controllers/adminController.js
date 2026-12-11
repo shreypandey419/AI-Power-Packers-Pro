@@ -29,6 +29,7 @@ export const loginAdmin = async (req, res) => {
     const token = jwt.sign(
   {
     id: admin._id,
+    tokenType: "admin",
   },
   process.env.JWT_SECRET,
   {
@@ -120,9 +121,6 @@ export const getDashboardStats = async (req, res) => {
     });
 
   } catch (err) {
-
-    console.log(err);
-
     res.status(500).json({
       success: false,
       message: err.message,

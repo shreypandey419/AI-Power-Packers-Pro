@@ -5,8 +5,6 @@ const API = `${API_URL}/api/uploads`;
 
 export const uploadProfileImage = async(file)=>{
 
-    console.log(API);
-
     const formData=new FormData();
 
     formData.append("image",file);

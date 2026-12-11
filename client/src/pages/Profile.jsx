@@ -26,8 +26,7 @@ export default function Profile() {
     try {
       const res = await getProfile();
       setUser(res.user);
-    } catch (err) {
-      console.log(err);
+    } catch {
       toast.error("Failed to load profile");
     }
   };
@@ -72,8 +71,7 @@ export default function Profile() {
 
       toast.success("Profile image updated");
 
-    } catch (err) {
-      console.log(err);
+    } catch {
       toast.error("Image upload failed");
     } finally {
       setUploading(false);
@@ -92,8 +90,7 @@ export default function Profile() {
       );
 
       toast.success("Profile Updated Successfully");
-    } catch (err) {
-      console.log(err);
+    } catch {
       toast.error("Failed to update profile");
     }
   };

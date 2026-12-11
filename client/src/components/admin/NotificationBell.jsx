@@ -13,8 +13,8 @@ export default function NotificationBell() {
     try {
       const res = await getNotifications();
       setNotifications(res.notifications);
-    } catch (err) {
-      console.log(err);
+    } catch {
+      return; // keep current notifications on load failure
     }
   };
 

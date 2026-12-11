@@ -137,8 +137,6 @@ router.get("/export/excel", adminAuth, async (req, res) => {
     await workbook.xlsx.write(res);
     res.end();
   } catch (err) {
-    console.log(err);
-
     res.status(500).json({
       success: false,
       message: err.message,

@@ -33,8 +33,6 @@ export default function VoiceAssistant() {
   const executeCommand = (text) => {
     const command = text.toLowerCase();
 
-    console.log("Voice Command:", command);
-
     if (
       command.includes("home") ||
       command.includes("ghar")

@@ -22,27 +22,16 @@ export default function AdminLogin() {
   const handleSubmit = async (e) => {
   e.preventDefault();
 
-  console.log("1");
-
   try {
-    console.log("2");
-
     const res = await axios.post(
       `${API_URL}/api/admin/login`,
       form
     );
 
-    console.log("3", res.data);
-
     localStorage.setItem("adminToken", res.data.token);
 
-    console.log("4", localStorage.getItem("adminToken"));
-
     navigate("/admin");
-
-    console.log("5");
   } catch (err) {
-    console.log("ERROR", err);
     alert(err.response?.data?.message || "Login Failed");
   }
 };
@@ -59,7 +48,9 @@ export default function AdminLogin() {
           Admin Login
         </h2>
 
+        <label htmlFor="admin-username" className="sr-only">Username</label>
         <input
+          id="admin-username"
           type="text"
           name="username"
           placeholder="Username"
@@ -68,7 +59,9 @@ export default function AdminLogin() {
           className="w-full border p-3 rounded"
         />
 
+        <label htmlFor="admin-password" className="sr-only">Password</label>
         <input
+          id="admin-password"
           type="password"
           name="password"
           placeholder="Password"

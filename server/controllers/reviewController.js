@@ -4,15 +4,9 @@ import Booking from "../models/Booking.js";
 export const createReview = async (req, res) => {
   try {
 
-    console.log("Logged User:", req.user.id);
-    console.log("Booking Id:", req.body.bookingId);
-
     const booking = await Booking.findOne({
       _id: req.body.bookingId,
     });
-
-    console.log("Booking:", booking);
-    console.log("Booking User:", booking?.user);
 
     if (!booking) {
       return res.status(404).json({

@@ -92,8 +92,6 @@ export default function SignIn() {
 
   } catch (err) {
 
-    console.log(err);
-
     toast.error(
       err.response?.data?.message ||
       "Google Login Failed"

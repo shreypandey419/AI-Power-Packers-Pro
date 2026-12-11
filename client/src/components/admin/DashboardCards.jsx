@@ -25,10 +25,9 @@ export default function DashboardCards() {
   async function loadStats() {
     try {
       const data = await getDashboardStats();
-      console.log("Dashboard Response:", data);
       setStats(data);
-    } catch (err) {
-      console.log(err);
+    } catch {
+      return; // keep zeroed stats on load failure
     }
   }
 

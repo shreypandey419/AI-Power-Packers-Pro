@@ -60,15 +60,13 @@ export default function QuotationModal({
       try {
         await sendQuotationEmail(lead.email);
         toast.success("Quotation emailed successfully");
-      } catch (err) {
-        console.log(err);
+      } catch {
         toast.error("Failed to send email");
       }
     }
 
     onClose();
-  } catch (err) {
-    console.log(err);
+  } catch {
     toast.error("Failed to save quotation");
   }
 };

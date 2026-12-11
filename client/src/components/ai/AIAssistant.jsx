@@ -226,8 +226,8 @@ export default function AIAssistant() {
                 return;
               }
 
-            } catch (err) {
-              console.log("Not a booking JSON:", err);
+            } catch {
+              // Not a structured booking reply; fall through to normal reply.
             }
 
             // Thinking message hatao aur normal reply dikhao
@@ -241,9 +241,7 @@ export default function AIAssistant() {
 
             speak(reply);
 
-          } catch (err) {
-            console.log(err);
-
+          } catch {
             addMessage(
               "ai",
               "Sorry, something went wrong."

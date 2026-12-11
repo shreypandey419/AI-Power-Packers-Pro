@@ -64,10 +64,7 @@ export default function Admin() {
       setPage(res.data.page);
       setTotalPages(res.data.totalPages);
 
-    } catch (err) {
-
-      console.log(err);
-
+    } catch {
       toast.error("Failed to load leads");
 
     }
@@ -81,10 +78,8 @@ export default function Admin() {
 
       setStats(res);
 
-    } catch (err) {
-
-      console.log(err);
-
+    } catch {
+      toast.error("Failed to load dashboard stats");
     }
   };
 
@@ -117,10 +112,7 @@ export default function Admin() {
 
       fetchLeads(page);
 
-    } catch (err) {
-
-      console.log(err);
-
+    } catch {
       toast.error("Update Failed");
 
     }
@@ -148,10 +140,7 @@ export default function Admin() {
 
       fetchLeads(page);
 
-    } catch (err) {
-
-      console.log(err);
-
+    } catch {
       toast.error("Delete Failed");
 
     }
@@ -164,7 +153,6 @@ export default function Admin() {
   };
 
   const openDrawer = (lead) => {
-  console.log("VIEW CLICKED", lead);
 
   setDrawerLead(lead);
   setShowDrawer(true);
@@ -213,10 +201,7 @@ export default function Admin() {
 
       toast.success("Excel Download Started");
 
-    } catch (err) {
-
-      console.log(err);
-
+    } catch {
       toast.error("Excel Export Failed");
 
     }

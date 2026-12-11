@@ -15,8 +15,7 @@ export default function AdminReviews() {
     try {
       const res = await getReviews();
       setReviews(res.reviews);
-    } catch (err) {
-      console.log(err);
+    } catch {
       toast.error("Failed to load reviews");
     }
   };
@@ -49,8 +48,7 @@ if (!result.isConfirmed) return;
       setReviews((prev) =>
         prev.filter((r) => r._id !== id)
       );
-    } catch (err) {
-      console.log(err);
+    } catch {
       toast.error("Delete failed");
     }
   };

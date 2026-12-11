@@ -1,5 +1,5 @@
 import express from "express";
-import auth from "../middleware/auth.js";
+import auth, { adminAuth } from "../middleware/auth.js";
 
 import {
   createBooking,
@@ -22,10 +22,10 @@ router.get("/:id", auth, getBookingById);
 router.post("/:id/create-order", auth, createPaymentOrder);
 router.post("/verify-payment", auth, verifyPayment);
 router.put("/:id/cancel", auth, cancelBooking);
-router.get("/export/excel", auth, exportBookingsExcel);
+router.get("/export/excel", adminAuth, exportBookingsExcel);
 
 // Admin
-router.get("/", auth, getAllBookings);
-router.put("/:id", auth, updateBookingStatus);
+router.get("/", adminAuth, getAllBookings);
+router.put("/:id", adminAuth, updateBookingStatus);
 
 export default router;

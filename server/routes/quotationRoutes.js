@@ -1,5 +1,5 @@
 import express from "express";
-import auth from "../middleware/auth.js";
+import { adminAuth } from "../middleware/auth.js";
 
 import {
   createQuotation,
@@ -11,31 +11,29 @@ import {
 
 const router = express.Router();
 
-router.post("/", auth, createQuotation);
+router.post("/", adminAuth, createQuotation);
 
 router.get(
   "/lead/:id",
-  auth,
+  adminAuth,
   getLeadQuotations
 );
 
 router.get(
   "/:id",
-  auth,
+  adminAuth,
   getQuotation
 );
 
 router.delete(
   "/:id",
-  auth,
+  adminAuth,
   deleteQuotation
 );
 
-router.post("/send-email", auth, emailQuotation);
+router.post("/send-email", adminAuth, emailQuotation);
 
-router.post("/test-email", (req, res) => {
-  console.log("TEST EMAIL ROUTE");
-  console.log(req.body);
+router.post("/test-email", adminAuth, (req, res) => {
 
   res.json({
     success: true,

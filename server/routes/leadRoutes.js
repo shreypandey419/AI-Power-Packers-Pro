@@ -1,6 +1,6 @@
 import express from "express";
 import Lead from "../models/Lead.js";
-import auth from "../middleware/auth.js";
+import { adminAuth } from "../middleware/auth.js";
 import ExcelJS from "exceljs";
 
 const router = express.Router();
@@ -28,7 +28,7 @@ router.post("/", async (req, res) => {
 });
 
 // Protected Route - Get All Leads (Pagination)
-router.get("/", auth, async (req, res) => {
+router.get("/", adminAuth, async (req, res) => {
   try {
     const page = Number(req.query.page) || 1;
 const limit = Number(req.query.limit) || 10;
@@ -95,7 +95,7 @@ const leads = await Lead.find(query)
 });
 
 // Export Excel
-router.get("/export/excel", async (req, res) => {
+router.get("/export/excel", adminAuth, async (req, res) => {
   try {
     console.log("✅ EXPORT ROUTE HIT");
 
@@ -147,7 +147,7 @@ router.get("/export/excel", async (req, res) => {
 });
 
 // Protected Route - Get All Leads
-router.get("/", auth, async (req, res) => {
+router.get("/", adminAuth, async (req, res) => {
   try {
     const leads = await Lead.find().sort({ createdAt: -1 });
 
@@ -165,7 +165,7 @@ router.get("/", auth, async (req, res) => {
 });
 
 // Update Lead Status
-router.put("/:id/status", auth, async (req, res) => {
+router.put("/:id/status", adminAuth, async (req, res) => {
   try {
     const { status } = req.body;
 
@@ -188,7 +188,7 @@ router.put("/:id/status", auth, async (req, res) => {
 });
 
 // Update Complete Lead
-router.put("/:id", auth, async (req, res) => {
+router.put("/:id", adminAuth, async (req, res) => {
   try {
     const {
       status,
@@ -224,7 +224,7 @@ router.put("/:id", auth, async (req, res) => {
 });
 
 // Protected Route - Delete Lead
-router.delete("/:id", auth, async (req, res) => {
+router.delete("/:id", adminAuth, async (req, res) => {
   try {
     await Lead.findByIdAndDelete(req.params.id);
 

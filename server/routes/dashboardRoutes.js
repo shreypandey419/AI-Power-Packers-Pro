@@ -1,5 +1,5 @@
 import express from "express";
-import auth from "../middleware/auth.js";
+import { adminAuth } from "../middleware/auth.js";
 
 import {
   getDashboardStats,
@@ -9,10 +9,10 @@ import {
 
 const router = express.Router();
 
-router.get("/stats", auth, getDashboardStats);
+router.get("/stats", adminAuth, getDashboardStats);
 
-router.get("/overview", auth, getDashboardOverview);
+router.get("/overview", adminAuth, getDashboardOverview);
 
-router.get("/revenue-chart", auth, getRevenueChart);
+router.get("/revenue-chart", adminAuth, getRevenueChart);
 
 export default router;

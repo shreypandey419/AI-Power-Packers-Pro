@@ -1,59 +1,57 @@
 import Booking from "../models/Booking.js";
 import razorpay from "../config/razorpay.js";
 import crypto from "crypto";
+import { Buffer } from "node:buffer";
+import mongoose from "mongoose";
+import User from "../models/User.js";
 import Notification from "../models/Notification.js";
 import ExcelJS from "exceljs";
+import {
+  validateBookingContact,
+  validateBookingPayload,
+} from "../utils/bookingValidation.js";
+import { trackBookingCreated as defaultTrackBookingCreated } from "../services/flagsmithService.js";
 
-export const createBooking = async (req, res) => {
+// Factory seam so the conversion tracker can be injected in tests without
+// requiring a Flagsmith client. Production routes use createBooking below.
+export const createBookingHandler = ({
+  trackBookingCreated = defaultTrackBookingCreated,
+} = {}) => async (req, res) => {
   try {
-    let estimatedPrice;
-
-    switch (req.body.houseType) {
-      case "1 BHK":
-        estimatedPrice = 3500;
-        break;
-
-      case "2 BHK":
-        estimatedPrice = 6000;
-        break;
-
-      case "3 BHK":
-        estimatedPrice = 9000;
-        break;
-
-      case "4 BHK":
-        estimatedPrice = 12000;
-        break;
-
-      case "Villa":
-        estimatedPrice = 18000;
-        break;
-
-      default:
-        estimatedPrice = 3500;
+    const validation = validateBookingPayload(req.body);
+    if (!validation.valid) {
+      return res.status(400).json({
+        success: false,
+        message: "Booking details are invalid.",
+        errors: validation.errors,
+      });
     }
 
-    if (req.body.packing) {
-      estimatedPrice += 1500;
+    const customer = await User.findById(req.user.id).select("name email phone");
+    const contactValidation = validateBookingContact(customer);
+    if (!contactValidation.valid) {
+      return res.status(400).json({
+        success: false,
+        message: "Complete your account contact details before booking.",
+        errors: contactValidation.errors,
+      });
     }
 
-    if (req.body.insurance) {
-      estimatedPrice += 1000;
-    }
     const booking = await Booking.create({
-      
       user: req.user.id,
-
-      movingFrom: req.body.movingFrom,
-      movingTo: req.body.movingTo,
-      houseType: req.body.houseType,
-      shiftingDate: req.body.shiftingDate,
-
-      packing: req.body.packing,
-      insurance: req.body.insurance,
-
-      estimatedPrice,
+      ...validation.value,
     });
+
+    // Conversion tracking: exactly one invocation per successfully created
+    // booking, attributed to the verified identity (req.user.id) -- never
+    // to any client-supplied ID. The SDK buffers and retries delivery
+    // (at-least-once); downstream consumers deduplicate on bookingId.
+    // Best-effort only: tracking must never affect the booking response.
+    try {
+      trackBookingCreated(req.user.id, { bookingId: booking._id.toString() });
+    } catch {
+      // Analytics failures are swallowed; the booking outcome stands.
+    }
 
     await Notification.create({
       title: "New Booking",
@@ -61,23 +59,20 @@ export const createBooking = async (req, res) => {
       type: "booking",
     });
 
-    res.status(201).json({
+    return res.status(201).json({
       success: true,
       booking,
     });
 
-  }  catch (err) {
-
-  console.log("BOOKING ERROR");
-  console.log(err);
-
-  res.status(500).json({
-    success: false,
-    message: err.message,
-  });
-
-}
+  } catch {
+    return res.status(500).json({
+      success: false,
+      message: "Unable to create booking.",
+    });
+  }
 };
+
+export const createBooking = createBookingHandler();
 
 export const getMyBookings = async (req, res) => {
   try {
@@ -224,6 +219,12 @@ export const updateBookingStatus = async (req, res) => {
 
 export const getBookingById = async (req, res) => {
   try {
+    if (!mongoose.isObjectIdOrHexString(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid booking ID.",
+      });
+    }
 
     const booking = await Booking.findOne({
       _id: req.params.id,
@@ -257,12 +258,23 @@ export const getBookingById = async (req, res) => {
 
 export const createPaymentOrder = async (req, res) => {
   try {
-    const booking = await Booking.findOne({ _id: req.params.id, user: req.user.id, });
+    if (!mongoose.isObjectIdOrHexString(req.params.id)) {
+      return res.status(400).json({ success: false, message: "Invalid booking ID." });
+    }
+
+    const booking = await Booking.findOne({ _id: req.params.id, user: req.user.id });
 
     if (!booking) {
       return res.status(404).json({
         success: false,
         message: "Booking not found",
+      });
+    }
+
+    if (!razorpay) {
+      return res.status(503).json({
+        success: false,
+        message: "Payments are disabled in local/demo mode.",
       });
     }
 
@@ -283,13 +295,10 @@ export const createPaymentOrder = async (req, res) => {
       key: process.env.RAZORPAY_KEY_ID,
     });
 
-  } catch (err) {
-
-    console.log(err);
-
-    res.status(500).json({
+  } catch {
+    return res.status(503).json({
       success: false,
-      message: err.message,
+      message: "Unable to create payment order.",
     });
 
   }
@@ -297,6 +306,13 @@ export const createPaymentOrder = async (req, res) => {
 
 export const cancelBooking = async (req, res) => {
   try {
+    if (!mongoose.isObjectIdOrHexString(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid booking ID.",
+      });
+    }
+
     const booking = await Booking.findOne({
       _id: req.params.id,
       user: req.user.id,
@@ -346,12 +362,41 @@ export const cancelBooking = async (req, res) => {
 
 export const verifyPayment = async (req, res) => {
   try {
-
     const {
       razorpay_order_id,
       razorpay_payment_id,
       razorpay_signature,
     } = req.body;
+
+    if (
+      typeof razorpay_order_id !== "string" || !razorpay_order_id.trim() ||
+      typeof razorpay_payment_id !== "string" || !razorpay_payment_id.trim() ||
+      typeof razorpay_signature !== "string" || !/^[a-f\d]{64}$/i.test(razorpay_signature)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Payment verification details are invalid.",
+      });
+    }
+
+    const booking = await Booking.findOne({
+      razorpayOrderId: razorpay_order_id,
+      user: req.user.id,
+    });
+
+    if (!booking) {
+      return res.status(404).json({
+        success: false,
+        message: "Booking not found",
+      });
+    }
+
+    if (!razorpay) {
+      return res.status(503).json({
+        success: false,
+        message: "Payments are disabled in local/demo mode.",
+      });
+    }
 
     const generatedSignature = crypto
       .createHmac(
@@ -363,29 +408,23 @@ export const verifyPayment = async (req, res) => {
       )
       .digest("hex");
 
-    if (generatedSignature !== razorpay_signature) {
+    const expectedSignature = Buffer.from(generatedSignature, "hex");
+    const receivedSignature = Buffer.from(razorpay_signature, "hex");
+    if (
+      expectedSignature.length !== receivedSignature.length ||
+      !crypto.timingSafeEqual(expectedSignature, receivedSignature)
+    ) {
       return res.status(400).json({
         success: false,
         message: "Payment verification failed",
       });
     }
 
-    const booking = await Booking.findOne({
-      razorpayOrderId: razorpay_order_id,
-    });
-
     if (booking.paymentStatus === "Paid") {
       return res.json({
         success: true,
         message: "Payment already verified",
         booking,
-      });
-    }
-
-    if (!booking) {
-      return res.status(404).json({
-        success: false,
-        message: "Booking not found",
       });
     }
 
@@ -413,13 +452,10 @@ export const verifyPayment = async (req, res) => {
       booking,
     });
 
-  } catch (err) {
-
-    console.log(err);
-
-    res.status(500).json({
+  } catch {
+    return res.status(500).json({
       success: false,
-      message: err.message,
+      message: "Unable to verify payment.",
     });
 
   }

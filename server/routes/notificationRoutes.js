@@ -1,5 +1,5 @@
 import express from "express";
-import auth from "../middleware/auth.js";
+import { adminAuth } from "../middleware/auth.js";
 
 import {
   getNotifications,
@@ -8,8 +8,8 @@ import {
 
 const router = express.Router();
 
-router.get("/", auth, getNotifications);
+router.get("/", adminAuth, getNotifications);
 
-router.put("/:id/read", auth, markAsRead);
+router.put("/:id/read", adminAuth, markAsRead);
 
 export default router;

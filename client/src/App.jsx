@@ -24,8 +24,12 @@ import AdminReviews from "./pages/AdminReviews";
 import NotFound from "./pages/NotFound";
 import BookingSuccess from "./pages/BookingSuccess";
 import AIAssistant from "./components/ai/AIAssistant";
+import useFeatureFlags from "./hooks/useFeatureFlags";
 
 function App() {
+  const { isEnabled } = useFeatureFlags();
+  const showAIAssistant = isEnabled("ai_chatbot_enabled");
+
   return (
     <>
       <Routes>
@@ -122,7 +126,7 @@ function App() {
 
       </Routes>
 
-      <AIAssistant />
+      {showAIAssistant && <AIAssistant />}
     </>
   );
 }

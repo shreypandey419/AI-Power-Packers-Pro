@@ -1,8 +1,11 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { createBooking } from "../services/bookingService";
 import toast from "react-hot-toast";
 import useAI from "../hooks/useAI";
+import useFeatureFlags from "../hooks/useFeatureFlags";
+import useABTest from "../hooks/useABTest";
+import BookMoveWizard from "../components/booking/BookMoveWizard";
 
 export default function BookMove() {
   const [form, setForm] = useState({
@@ -15,24 +18,40 @@ export default function BookMove() {
   });
   const [estimatedPrice, setEstimatedPrice] = useState(0);
   const [bookingLoading, setBookingLoading] = useState(false);
+  const [sessionVariant, setSessionVariant] = useState(null);
+  const hasInteractedRef = useRef(false);
+  const bookingInFlightRef = useRef(false);
 
   const navigate = useNavigate();
   const { bookingData, confirmBooking, setConfirmBooking, } = useAI();
+  const { isEnabled } = useFeatureFlags();
+  const { variant, loading: experimentLoading, error: experimentError } =
+    useABTest("booking_experience");
+  const assignedVariant = !experimentError && ["control", "experiment"].includes(variant)
+    ? variant
+    : "control";
+  const activeVariant = sessionVariant ?? (experimentLoading ? "control" : assignedVariant);
+
+  const lockPresentation = () => {
+    if (hasInteractedRef.current) return;
+    hasInteractedRef.current = true;
+    setSessionVariant(activeVariant);
+  };
 
   useEffect(() => {
+    if (!isEnabled("ai_booking_assistant_enabled")) return;
     if (!confirmBooking) return;
 
     confirmBooking();
-
     setConfirmBooking(false);
-
-  }, [confirmBooking, setConfirmBooking]);
+  }, [confirmBooking, setConfirmBooking, isEnabled]);
 
   useEffect(() => {
   document.title = "Book Move | PackersPro";
 }, []);
 
 const handleChange = (e) => {
+    lockPresentation();
     const { name, value, type, checked } = e.target;
 
     const updatedForm = {
@@ -77,7 +96,66 @@ const calculatePrice = useCallback((currentForm) => {
   setEstimatedPrice(price);
 }, []);
 
+const validateWizardStep = (step) => {
+  if (step === 1) {
+    if (!form.movingFrom.trim()) {
+      toast.error("Please enter Moving From location");
+      return false;
+    }
+
+    if (!form.movingTo.trim()) {
+      toast.error("Please enter Moving To location");
+      return false;
+    }
+
+    if (form.movingFrom.trim().toLowerCase() === form.movingTo.trim().toLowerCase()) {
+      toast.error("Moving From and Moving To cannot be the same");
+      return false;
+    }
+  }
+
+  if (step === 2 && !form.shiftingDate) {
+    toast.error("Please select shifting date");
+    return false;
+  }
+
+  return true;
+};
+
+const validateBooking = () => {
+  if (!form.movingFrom.trim()) {
+    toast.error("Please enter Moving From location");
+    return false;
+  }
+
+  if (!form.movingTo.trim()) {
+    toast.error("Please enter Moving To location");
+    return false;
+  }
+
+  if (
+    form.movingFrom.trim().toLowerCase() ===
+    form.movingTo.trim().toLowerCase()
+  ) {
+    toast.error("Moving From and Moving To cannot be the same");
+    return false;
+  }
+
+  if (!form.shiftingDate) {
+    toast.error("Please select shifting date");
+    return false;
+  }
+
+  if (estimatedPrice === 0) {
+    toast.error("Please calculate price first.");
+    return false;
+  }
+
+  return true;
+};
+
 useEffect(() => {
+  if (!isEnabled("ai_booking_assistant_enabled")) return;
   if (!bookingData) return;
 
   const newForm = {
@@ -92,37 +170,14 @@ useEffect(() => {
   setForm(newForm);
   calculatePrice(newForm);
 
-}, [bookingData, calculatePrice]);
+}, [bookingData, calculatePrice, isEnabled]);
   
     const createBookingHandler = async () => {
+      lockPresentation();
+      if (bookingInFlightRef.current || bookingLoading) return;
+      if (!validateBooking()) return;
 
-      if (!form.movingFrom.trim()) {
-        return toast.error("Please enter Moving From location");
-      }
-
-      if (!form.movingTo.trim()) {
-        return toast.error("Please enter Moving To location");
-      }
-
-      if (
-        form.movingFrom.trim().toLowerCase() ===
-        form.movingTo.trim().toLowerCase()
-      ) {
-        return toast.error(
-          "Moving From and Moving To cannot be the same"
-        );
-      }
-
-      if (!form.shiftingDate) {
-        return toast.error("Please select shifting date");
-      }
-
-      if (estimatedPrice === 0) {
-        return toast.error("Please calculate price first.");
-      }
-
-      if (bookingLoading) return;
-
+      bookingInFlightRef.current = true;
       setBookingLoading(true);
 
     try {
@@ -150,12 +205,6 @@ useEffect(() => {
 
       setEstimatedPrice(0);
 
-      navigate("/booking-success", {
-        state: {
-          booking: res.booking,
-        },
-      });
-
       } catch (err) {
 
         console.log(err);
@@ -163,9 +212,28 @@ useEffect(() => {
         toast.error("Booking Failed");
       }
       finally {
+        bookingInFlightRef.current = false;
         setBookingLoading(false);
       }
     };
+
+  if (activeVariant === "experiment") {
+    return (
+      <BookMoveWizard
+        form={form}
+        estimatedPrice={estimatedPrice}
+        bookingLoading={bookingLoading}
+        onChange={handleChange}
+        onEstimatePrice={() => {
+          lockPresentation();
+          calculatePrice(form);
+        }}
+        onValidateStep={validateWizardStep}
+        onSubmit={createBookingHandler}
+        onInteraction={lockPresentation}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-100 py-6 md:py-10 px-4">
@@ -178,7 +246,9 @@ useEffect(() => {
 
         <div className="space-y-5">
 
+          <label htmlFor="booking-moving-from" className="sr-only">Moving From</label>
           <input
+            id="booking-moving-from"
             type="text"
             name="movingFrom"
             value={form.movingFrom}
@@ -187,7 +257,9 @@ useEffect(() => {
             className="w-full border p-3 rounded-lg"
           />
 
+          <label htmlFor="booking-moving-to" className="sr-only">Moving To</label>
           <input
+            id="booking-moving-to"
             type="text"
             name="movingTo"
             value={form.movingTo}
@@ -196,7 +268,9 @@ useEffect(() => {
             className="w-full border p-3 rounded-lg"
           />
 
+          <label htmlFor="booking-house-type" className="sr-only">Home type</label>
           <select
+            id="booking-house-type"
             name="houseType"
             value={form.houseType}
             onChange={handleChange}
@@ -209,7 +283,9 @@ useEffect(() => {
             <option>Villa</option>
           </select>
 
+          <label htmlFor="booking-shifting-date" className="sr-only">Shifting date</label>
           <input
+            id="booking-shifting-date"
             type="date"
             name="shiftingDate"
             value={form.shiftingDate}
@@ -240,7 +316,10 @@ useEffect(() => {
 
           <button
             type="button"
-            onClick={() => calculatePrice(form)}
+            onClick={() => {
+              lockPresentation();
+              calculatePrice(form);
+            }}
             className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-lg font-semibold"
           >
             Check Estimated Price

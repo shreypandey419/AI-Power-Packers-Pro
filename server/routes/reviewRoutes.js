@@ -1,5 +1,5 @@
 import express from "express";
-import auth from "../middleware/auth.js";
+import auth, { adminAuth } from "../middleware/auth.js";
 
 
 import {
@@ -17,6 +17,6 @@ router.get("/", getReviews);
 
 router.get("/booking/:bookingId",auth,getMyReview);
 
-router.delete("/:id", auth, deleteReview);
+router.delete("/:id", adminAuth, deleteReview);
 
 export default router;

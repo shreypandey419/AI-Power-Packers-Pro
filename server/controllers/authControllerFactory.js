@@ -83,22 +83,52 @@ export function createAuthController({ UserModel = User, verifyIdToken } = {}) {
   };
 
   const googleLogin = async (req, res) => {
+    let decoded;
     try {
       if (typeof verifyIdToken !== "function") {
         throw new Error("Firebase Admin verification is unavailable.");
       }
-      const decoded = await verifyIdToken(req.body.idToken);
-      const { name, email } = decoded;
+      decoded = await verifyIdToken(req.body?.idToken);
+    } catch {
+      // Invalid/expired Firebase ID token: fail closed without echoing
+      // provider error details.
+      return res.status(401).json({
+        success: false,
+        message: "Invalid Google credentials.",
+      });
+    }
+
+    try {
+      const name = typeof decoded?.name === "string" && decoded.name.trim()
+        ? decoded.name.trim()
+        : "Google User";
+      const email = typeof decoded?.email === "string" ? decoded.email.trim().toLowerCase() : "";
+      if (!email) {
+        return res.status(401).json({
+          success: false,
+          message: "Invalid Google credentials.",
+        });
+      }
+
       let user = await UserModel.findOne({ email });
 
       if (!user) {
+        // New Google account: no phone, no password (never the Firebase
+        // ID token). The User model only requires phone/password for
+        // local providers. Booking still requires a phone via
+        // validateBookingContact, preserving that business rule.
         user = await UserModel.create({
           name,
           email,
-          phone: "",
-          password: "",
           provider: "google",
         });
+      } else if (user.provider !== "google") {
+        // Existing local account with the same verified email: link the
+        // Google identity by marking the provider. The stored password
+        // hash and phone are preserved untouched, so email/password
+        // login keeps working and no credential is overwritten.
+        user.provider = "google";
+        await user.save();
       }
 
       return res.json({
@@ -109,7 +139,7 @@ export function createAuthController({ UserModel = User, verifyIdToken } = {}) {
     } catch (err) {
       return res.status(500).json({
         success: false,
-        message: err.message,
+        message: "Unable to complete Google login.",
       });
     }
   };

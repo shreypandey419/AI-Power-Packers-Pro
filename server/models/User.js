@@ -15,14 +15,23 @@ const userSchema = new mongoose.Schema(
       lowercase: true,
     },
 
+    // Phone/password are mandatory for local (email/password) accounts
+    // only. Google OAuth users authenticate via Firebase and must never
+    // be forced to supply a phone number or a manually chosen password
+    // (and a Firebase ID token must never be stored as a password).
     phone: {
       type: String,
-      required: true,
+      required: function () {
+        return this.provider !== "google";
+      },
+      default: "",
     },
 
     password: {
       type: String,
-      required: true,
+      required: function () {
+        return this.provider !== "google";
+      },
     },
 
     profileImage: {

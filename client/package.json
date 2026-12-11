@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@fontsource/poppins": "^5.2.7",
+    "@google/generative-ai": "^0.24.1",
     "aos": "^2.3.4",
     "axios": "^1.18.1",
     "chart.js": "^4.5.1",
